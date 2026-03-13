@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coriolis Atlas</title>
+    <style>
+        :root {
+            --bg-base: #060a0f;
+            --bg-panel: #0d141c;
+            --bg-row-hover: #141f2b;
+            --bg-row-active: #04070a;
+            --primary: #00e5ff;
+            --secondary: #3ab0a0;
+            --text-main: #e2e8f0;
+            --text-muted: #5e7285;
+            --border-dark: #192736;
+            --danger: #cf4a4a;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container { width: 100%; max-width: 1100px; position: relative; }
+
+        .header-container { text-align: center; margin-bottom: 20px; }
+        .logo-img {
+            display: inline-block; max-width: 250px; width: 100%;
+            filter: invert(1) brightness(1.5) drop-shadow(0 0 5px rgba(0, 229, 255, 0.3));
+            mix-blend-mode: screen; margin-bottom: 5px;
+        }
+        .subtitle {
+            color: var(--secondary); font-size: 13px; letter-spacing: 5px;
+            text-transform: uppercase; font-weight: 600;
+        }
+
+        button.btn-outline {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--text-muted);
+            padding: 6px 15px;
+            font-size: 12px;
+            cursor: pointer;
+            border-radius: 2px;
+            transition: 0.2s;
+        }
+        button.btn-outline:hover { color: var(--text-main); border-color: var(--text-main); }
+        button.btn-outline.primary { border-color: var(--primary); color: var(--primary); }
+        button.btn-outline.primary:hover { background: rgba(0,229,255,0.08); }
+
+        input.search-bar {
+            background-color: var(--bg-base);
+            border: 1px solid var(--border-dark);
+            border-left: 3px solid var(--secondary);
+            color: var(--text-main);
+            padding: 10px 12px;
+            width: 100%;
+            box-sizing: border-box;
+            font-size: 13px;
+            outline: none;
+        }
+
+        /* --- Карта --- */
+        #atlas-map-wrapper {
+            background: radial-gradient(circle at top, #111827 0, #02040a 55%);
+            border: 1px solid var(--border-dark);
+            padding: 10px;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #atlas-map {
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* Перекраска встроенных классов SVG под терминальный стиль */
+        #atlas-map .cls-1,
+        #atlas-map .cls-2,
+        #atlas-map .cls-3,
+        #atlas-map .cls-4 {
+            fill: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        #atlas-map .cls-5 { fill: var(--primary); }
+
+        #atlas-map .cls-6 {
+            stroke: var(--secondary);
+            stroke-width: 1.5px;
+            opacity: 0.45;
+        }
+
+        /* Системы и маршруты как логические ноды */
+        .system-node { cursor: pointer; transition: 0.15s ease-out; }
+        .system-node.hover .cls-5 {
+    fill: #ffffff;
+    filter: drop-shadow(0 0 7px rgba(0,229,255,0.9));
+}
+
+        .system-node.faded { opacity: 0.12; }
+
+        .route-layer.faded { opacity: 0.08; }
+        .route-layer.highlight { opacity: 0.9; }
+
+        /* Тултип над картой */
+        #atlas-tooltip {
+            position: absolute;
+            z-index: 10;
+            min-width: 220px;
+            max-width: 340px;
+            background: rgba(6,10,15,0.96);
+            border: 1px solid var(--border-dark);
+            border-left: 3px solid var(--primary);
+            padding: 10px 12px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--text-main);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+            display: none;
+            pointer-events: none;
+        }
+        #atlas-tooltip-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--primary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+        #atlas-tooltip-quadrant {
+            color: var(--text-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+        }
+        #atlas-tooltip-desc {
+            margin-bottom: 5px;
+        }
+        #atlas-tooltip-locs {
+            color: var(--secondary);
+            font-size: 11px;
+        }
+
+        /* --- Панель кнопок под картой --- */
+        #atlas-filter-bar {
+    margin-top: 12px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: nowrap;      /* всё в одну строку */
+    gap: 8px;
+    overflow-x: auto;       /* если не влезает по ширине — аккуратный горизонтальный скролл */
+    padding-bottom: 4px;    /* чтобы скроллбар не прилипал к карте */
+}
+
+        }
+        #atlas-filter-bar .group-label {
+            color: var(--text-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-right: 6px;
+            align-self: center;
+        }
+
+        /* --- Список систем / гармошка --- */
+        #atlas-list-container {
+            display: none;
+            margin-top: 10px;
+        }
+
+        .list-header {
+            display: flex;
+            gap: 10px;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .list-header-left {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .list-header-right {
+            flex: 1;
+            max-width: 320px;
+        }
+
+        .atlas-system {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-dark);
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+        .atlas-header {
+            padding: 12px 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid var(--primary);
+            background: rgba(0, 229, 255, 0.05);
+            transition: 0.2s;
+        }
+        .atlas-header:hover { background: rgba(0, 229, 255, 0.1); }
+        .atlas-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--primary);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .atlas-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .atlas-body {
+            display: none;
+            padding: 0 15px 15px 15px;
+            border-top: 1px solid var(--border-dark);
+        }
+        .atlas-body.open { display: block; }
+        .atlas-desc {
+            color: var(--text-main);
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 10px 0 8px 0;
+            padding-bottom: 10px;
+            border-bottom: 1px dashed var(--border-dark);
+            font-style: italic;
+        }
+
+        .loc-card {
+            background: var(--bg-base);
+            border: 1px solid var(--border-dark);
+            margin-top: 8px;
+            border-radius: 2px;
+        }
+        .loc-header-toggle {
+            padding: 8px 10px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 3px solid var(--secondary);
+            transition: 0.2s;
+            background: rgba(58, 176, 160, 0.05);
+            font-size: 13px;
+        }
+        .loc-header-toggle:hover { background: rgba(58, 176, 160, 0.12); }
+        .loc-header-toggle.open {
+            border-left-color: var(--primary);
+            background: rgba(0, 229, 255, 0.08);
+            border-bottom: 1px solid var(--border-dark);
+        }
+        .loc-name {
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+        }
+        .loc-name::before {
+            content: "▶";
+            font-size: 9px;
+            margin-right: 8px;
+            color: var(--secondary);
+            display: inline-block;
+            transition: transform 0.2s;
+        }
+        .loc-header-toggle.open .loc-name::before {
+            transform: rotate(90deg);
+            color: var(--primary);
+        }
+        .loc-type {
+            color: var(--text-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .loc-body {
+            display: none;
+            padding: 10px 12px;
+            background: #090e14;
+        }
+        .loc-body.open { display: block; }
+        .loc-text {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+        .loc-text p { margin: 0 0 6px 0; }
+        .loc-text p:last-child { margin-bottom: 0; }
+
+        @media (max-width: 800px) {
+            .list-header { flex-direction: column; align-items: stretch; }
+            .list-header-right { max-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="header-container">
+        <img src="logo.png" alt="Coriolis" class="logo-img" onerror="this.style.display='none'">
+        <div class="subtitle">LORE ATLAS</div>
+    </div>
+
+    <div id="atlas-map-wrapper">
+        <!-- Встроенная карта -->
+        <svg id="atlas-map" xmlns="http://www.w3.org/2000/svg" width="1781.67" height="1055.47" viewBox="0 0 1781.67 1055.47">
+          <defs>
+            <style>
+              .cls-1, .cls-2, .cls-3 {
+                font-family: PTSerif-Regular, 'PT Serif';
+              }
+
+              .cls-1, .cls-2, .cls-3, .cls-4, .cls-5 {
+                fill: #fff;
+              }
+
+              .cls-1, .cls-4 {
+                font-size: 15.15px;
+              }
+
+              .cls-2 {
+                font-size: 15.15px;
+              }
+
+              .cls-3 {
+                font-size: 19.35px;
+              }
+
+              .cls-6 {
+                fill: none;
+                stroke: #fff;
+                stroke-miterlimit: 10;
+                stroke-width: 3px;
+              }
+
+              .cls-4 {
+                font-family: SnellRoundhand, 'Snell Roundhand';
+              }
+
+              .cls-7 {
+                letter-spacing: 0em;
+              }
+
+              .cls-8 {
+                letter-spacing: 0em;
+              }
+
+              .cls-9 {
+                letter-spacing: 0em;
+              }
+
+              .cls-10 {
+                letter-spacing: -.1em;
+              }
+
+              .cls-11 {
+                letter-spacing: -.08em;
+              }
+
+              .cls-12 {
+                letter-spacing: -.08em;
+              }
+
+              .cls-13 {
+                letter-spacing: -.08em;
+              }
+
+              .cls-14 {
+                letter-spacing: -.07em;
+              }
+
+              .cls-15 {
+                letter-spacing: -.07em;
+              }
+
+              .cls-16 {
+                letter-spacing: -.07em;
+              }
+
+              .cls-17 {
+                letter-spacing: -.07em;
+              }
+
+              .cls-18 {
+                letter-spacing: -.07em;
+              }
+
+              .cls-19 {
+                letter-spacing: -.07em;
+              }
+
+              .cls-20 {
+                letter-spacing: -.06em;
+              }
+
+              .cls-21 {
+                letter-spacing: -.05em;
+              }
+
+              .cls-22 {
+                letter-spacing: -.05em;
+              }
+
+              .cls-23 {
+                letter-spacing: -.05em;
+              }
+
+              .cls-24 {
+                letter-spacing: -.04em;
+              }
+
+              .cls-25 {
+                letter-spacing: -.03em;
+              }
+
+              .cls-26 {
+                letter-spacing: -.03em;
+              }
+
+              .cls-27 {
+                letter-spacing: -.04em;
+              }
+
+              .cls-28 {
+                letter-spacing: -.03em;
+              }
+
+              .cls-29 {
+                letter-spacing: -.03em;
+              }
+
+              .cls-30 {
+                letter-spacing: -.03em;
+              }
+            </style>
+          </defs>
+          <g id="ROUTES">
+            <g id="routes_other">
+              <line class="cls-6" x1="513.87" y1="218.2" x2="716.08" y2="322.46"/>
+              <line class="cls-6" x1="946.27" y1="406.47" x2="716.08" y2="322.46"/>
+              <line class="cls-6" x1="933.75" y1="23.32" x2="1146.36" y2="97.5"/>
+              <line class="cls-6" x1="1063.3" y1="322.46" x2="946.27" y2="406.47"/>
+              <line class="cls-6" x1="1168.7" y1="391.63" x2="1063.3" y2="322.46"/>
+            </g>
+            <g id="routes_sadaal">
+              <line class="cls-6" x1="513.87" y1="218.2" x2="435.57" y2="83.51"/>
+              <line class="cls-6" x1="280.34" y1="141.96" x2="435.57" y2="83.51"/>
+              <line class="cls-6" x1="357.95" y1="303.38" x2="280.34" y2="141.96"/>
+              <line class="cls-6" x1="280.34" y1="366.57" x2="357.95" y2="303.38"/>
+              <line class="cls-6" x1="513.87" y1="218.2" x2="357.95" y2="303.38"/>
+              <line class="cls-6" x1="127.85" y1="222.67" x2="280.34" y2="141.96"/>
+              <line class="cls-6" x1="40.62" y1="334.97" x2="127.85" y2="222.67"/>
+            </g>
+            <g id="routes_pillar">
+              <line class="cls-6" x1="1146.36" y1="97.5" x2="1057.15" y2="186.21"/>
+              <line class="cls-6" x1="1063.3" y1="322.46" x2="1057.15" y2="186.21"/>
+              <line class="cls-6" x1="1174.05" y1="221.53" x2="1063.3" y2="322.46"/>
+              <line class="cls-6" x1="1146.36" y1="97.5" x2="1174.05" y2="221.53"/>
+            </g>
+            <g id="routes_miran">
+              <line class="cls-6" x1="716.08" y1="322.46" x2="868.69" y2="294.49"/>
+              <line class="cls-6" x1="792.39" y1="221.53" x2="868.69" y2="294.49"/>
+              <line class="cls-6" x1="709.4" y1="128.5" x2="792.39" y2="221.53"/>
+              <line class="cls-6" x1="725.2" y1="38.52" x2="709.4" y2="128.5"/>
+              <line class="cls-6" x1="933.75" y1="23.32" x2="725.2" y2="38.52"/>
+            </g>
+            <g id="routes_algol">
+              <line class="cls-6" x1="1168.7" y1="391.63" x2="1296.75" y2="470.05"/>
+              <line class="cls-6" x1="1414.38" y1="622.42" x2="1296.75" y2="470.05"/>
+              <line class="cls-6" x1="1538.46" y1="631.85" x2="1414.38" y2="622.42"/>
+              <line class="cls-6" x1="1583.62" y1="445.73" x2="1538.46" y2="631.85"/>
+              <line class="cls-6" x1="1731.03" y1="607.53" x2="1583.62" y2="445.73"/>
+              <line class="cls-6" x1="1761.31" y1="746" x2="1731.03" y2="607.53"/>
+              <line class="cls-6" x1="1583.62" y1="445.73" x2="1434.73" y2="463.59"/>
+              <line class="cls-6" x1="1296.75" y1="470.05" x2="1434.73" y2="463.59"/>
+            </g>
+            <g id="routes_dabaran">
+              <line class="cls-6" x1="946.27" y1="406.47" x2="775.48" y2="638.26"/>
+              <line class="cls-6" x1="730.07" y1="824.64" x2="775.48" y2="638.26"/>
+              <line class="cls-6" x1="795.57" y1="945.79" x2="730.07" y2="824.64"/>
+              <line class="cls-6" x1="898.13" y1="1023.49" x2="795.57" y2="945.79"/>
+              <line class="cls-6" x1="996.21" y1="1018.31" x2="898.13" y2="1023.49"/>
+              <line class="cls-6" x1="1112.93" y1="1002.77" x2="996.21" y2="1018.31"/>
+              <line class="cls-6" x1="1213.76" y1="895.37" x2="1112.93" y2="1002.77"/>
+              <line class="cls-6" x1="1243.11" y1="738.94" x2="1213.76" y2="895.37"/>
+              <line class="cls-6" x1="1178.09" y1="597.65" x2="1243.11" y2="738.94"/>
+              <line class="cls-6" x1="1068.03" y1="500.66" x2="1175.8" y2="597.65"/>
+              <line class="cls-6" x1="1069.92" y1="500.66" x2="945.87" y2="405.4"/>
+            </g>
+          </g>
+          <g id="SYSTEMS">
+            <g id="sys_nagar">
+              <text class="cls-1" transform="translate(219.63 370.21)"><tspan x="0" y="0">НАГАР</tspan></text>
+              <g>
+                <circle class="cls-5" cx="289.39" cy="381.67" r="4.22"/>
+                <circle class="cls-5" cx="281.31" cy="364.82" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_tanzung">
+              <circle class="cls-5" cx="725.2" cy="38.52" r="8.43"/>
+              <text class="cls-2" transform="translate(644.04 41.93)"><tspan class="cls-11" x="0" y="0">Т А Р А З У Г</tspan></text>
+            </g>
+            <g id="sys_uharu">
+              <text class="cls-1" transform="translate(734.07 952.16)"><tspan x="0" y="0">УХАРУ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="795.33" cy="964.06" r="4.22"/>
+                <circle class="cls-5" cx="795.91" cy="945.79" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_taoan">
+              <circle class="cls-5" cx="730.21" cy="824.32" r="8.43"/>
+              <text class="cls-2" transform="translate(657.12 831.46)"><tspan class="cls-11" x="0" y="0">Т А О А Н Ь</tspan></text>
+            </g>
+            <g id="sys_rigel">
+              <circle class="cls-5" cx="996.21" cy="1018.31" r="8.43"/>
+              <text class="cls-2" transform="translate(980.75 1048.77)"><tspan x="0" y="0">РИГЕЛЬ</tspan></text>
+            </g>
+            <g id="sys_melik">
+              <circle class="cls-5" cx="1112.92" cy="1002.77" r="8.43"/>
+              <text class="cls-2" transform="translate(1123.31 1021.92)"><tspan x="0" y="0">МЕЛИК</tspan></text>
+            </g>
+            <g id="sys_caph">
+              <text class="cls-1" transform="translate(1082.83 496.54)"><tspan x="0" y="0">КАФ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1058.48" cy="511.21" r="4.22"/>
+                <circle class="cls-5" cx="1067.28" cy="499.64" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_marfik">
+              <circle class="cls-5" cx="1174.82" cy="597.22" r="8.43"/>
+              <text class="cls-2" transform="translate(1191.58 597.65)"><tspan x="0" y="0">МАРФИК</tspan></text>
+            </g>
+            <g id="sys_alghebar">
+              <circle class="cls-5" cx="1212.55" cy="896.08" r="8.43"/>
+              <text class="cls-2" transform="translate(1225.48 907.12)"><tspan x="0" y="0">АЛЬГЕБАР</tspan></text>
+            </g>
+            <g id="sys_eanu">
+              <text class="cls-1" transform="translate(1746.17 772.8)"><tspan x="0" y="0">ЭНУ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1777.45" cy="749.14" r="4.22"/>
+                <circle class="cls-5" cx="1760.55" cy="746" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_erequ">
+              <circle class="cls-5" cx="1731.08" cy="607.63" r="8.43"/>
+              <text class="cls-2" transform="translate(1668.28 617.08)"><tspan x="0" y="0">ЭРЕКУ</tspan></text>
+            </g>
+            <g id="sys_yastapol">
+              <circle class="cls-5" cx="1537.51" cy="630.85" r="8.43"/>
+              <text class="cls-2" transform="translate(1501.96 656.89)"><tspan x="0" y="0">ЯСТАПОЛЬ</tspan></text>
+            </g>
+            <g id="sys_anaspora">
+              <circle class="cls-5" cx="1414.98" cy="621.62" r="8.43"/>
+              <text class="cls-2" transform="translate(1373.87 647.3)"><tspan x="0" y="0">АНАСПОРА</tspan></text>
+            </g>
+            <g id="sys_zamusa">
+              <circle class="cls-5" cx="1435.06" cy="463.1" r="8.43"/>
+              <text class="cls-2" transform="translate(1405.83 445.28)"><tspan x="0" y="0">ЗАМУСА</tspan></text>
+            </g>
+            <g id="sys_avadhi">
+              <text class="cls-1" transform="translate(1179.15 383.19)"><tspan x="0" y="0">АВАДХИ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1151.23" cy="397.45" r="4.22"/>
+                <circle class="cls-5" cx="1172.92" cy="409.62" r="4.22"/>
+                <circle class="cls-5" cx="1169.68" cy="391.63" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_altay">
+              <circle class="cls-5" cx="1062.93" cy="322.26" r="8.43"/>
+              <text class="cls-2" transform="translate(1079.07 325.46)"><tspan x="0" y="0">АЛТАЙ</tspan></text>
+            </g>
+            <g id="sys_ordana">
+              <text class="cls-1" transform="translate(1185.68 235.59)"><tspan x="0" y="0">ОРДАНА</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1160.01" cy="217.58" r="4.22"/>
+                <circle class="cls-5" cx="1174.05" cy="222.55" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_sivas">
+              <circle class="cls-5" cx="1057.15" cy="185.35" r="8.43"/>
+              <text class="cls-2" transform="translate(979.81 190.04)"><tspan x="0" y="0">САЙВАС</tspan></text>
+            </g>
+            <g id="sys_zhau">
+              <text class="cls-4" transform="translate(1166.06 93.05)"><tspan x="0" y="0">ЖОУ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1161.84" cy="103.47" r="4.22"/>
+                <circle class="cls-5" cx="1146.42" cy="97.92" r="8.43"/>
+                <circle class="cls-5" cx="1153.4" cy="83.07" r="4.22"/>
+              </g>
+            </g>
+            <g id="sys_zib">
+              <circle class="cls-5" cx="710.57" cy="128.65" r="8.43"/>
+              <text class="cls-2" transform="translate(664.77 131.95)"><tspan x="0" y="0">ЗИБ</tspan></text>
+            </g>
+            <g id="sys_aivaz">
+              <text class="cls-1" transform="translate(654.87 340.05)"><tspan x="0" y="0">АЙВАЗ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="717.06" cy="304.96" r="4.22"/>
+                <circle class="cls-5" cx="717.06" cy="322.46" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_nyarmada">
+              <text class="cls-1" transform="translate(1593.98 435.7)"><tspan x="0" y="0">НЬЯРМАДА </tspan></text>
+              <g>
+                <circle class="cls-5" cx="1574.99" cy="431.39" r="4.22"/>
+                <circle class="cls-5" cx="1600.57" cy="449.51" r="4.22"/>
+                <circle class="cls-5" cx="1584.6" cy="445.73" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_errai">
+              <text class="cls-1" transform="translate(524.31 211.89)"><tspan x="0" y="0">ЭРРАЙ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="499.21" cy="213.87" r="4.22"/>
+                <circle class="cls-5" cx="513.75" cy="217.35" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_dziban">
+              <circle class="cls-5" cx="435.43" cy="83.85" r="8.43"/>
+              <text class="cls-2" transform="translate(405.21 66.03)"><tspan x="0" y="0">ДЗИБАН</tspan></text>
+            </g>
+            <g id="sys_ghodar">
+              <circle class="cls-5" cx="280.26" cy="142.34" r="8.43"/>
+              <text class="cls-2" transform="translate(206.27 135.67)"><tspan x="0" y="0">ГХОДАР</tspan></text>
+            </g>
+            <g id="sys_daybul">
+              <text class="cls-1" transform="translate(47.94 230.08)"><tspan x="0" y="0">ДЕЙБУЛ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="118.82" cy="205.4" r="4.22"/>
+                <circle class="cls-5" cx="127.25" cy="225.06" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_menkar">
+              <text class="cls-1" transform="translate(0 368.11)"><tspan x="0" y="0">МЕНКАР</tspan></text>
+              <g>
+                <circle class="cls-5" cx="61.68" cy="345.07" r="4.22"/>
+                <circle class="cls-5" cx="39.51" cy="336.63" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_amedo">
+              <text class="cls-1" transform="translate(1255.65 743.32)"><tspan x="0" y="0">АМЕДО</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1227.63" cy="737.39" r="4.22"/>
+                <circle class="cls-5" cx="1242.75" cy="737.92" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_hamurabi">
+              <circle class="cls-5" cx="775.89" cy="637.71" r="8.43"/>
+              <text class="cls-2" transform="translate(702.51 642.09)"><tspan x="0" y="0">ХАМУРА</tspan></text>
+            </g>
+            <g id="sys_odacon">
+              <circle class="cls-5" cx="933.43" cy="24.35" r="8.43"/>
+              <text class="cls-2" transform="translate(941.86 12.88)"><tspan x="0" y="0">ОДАКОН</tspan></text>
+            </g>
+            <g id="sys_zalos">
+              <text class="cls-1" transform="translate(868.69 280.38)"><tspan x="0" y="0">ЗАЛОС</tspan></text>
+              <g>
+                <circle class="cls-5" cx="883.47" cy="300.04" r="4.22"/>
+                <circle class="cls-5" cx="868.69" cy="294.49" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_sadaal">
+              <text class="cls-1" transform="translate(369.69 313.83)"><tspan x="0" y="0">САДААЛЬ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="336.56" cy="303.38" r="4.22"/>
+                <circle class="cls-5" cx="355.65" cy="302.51" r="8.43"/>
+              </g>
+            </g>
+            <g id="sys_algol">
+              <text class="cls-1" transform="translate(1220.14 478.48)"><tspan x="0" y="0">АЛГОЛЬ</tspan></text>
+              <g>
+                <circle class="cls-5" cx="1294.7" cy="485.65" r="4.22"/>
+                <circle class="cls-5" cx="1296.75" cy="470.05" r="8.43"/>
+                <circle class="cls-5" cx="1296.75" cy="454.13" r="4.22"/>
+              </g>
+            </g>
+            <g id="sys_mira">
+              <text class="cls-3" transform="translate(730.57 230.83)"><tspan x="0" y="0">МАЙРА</tspan></text>
+              <g>
+                <circle class="cls-5" cx="795.1" cy="238.21" r="4.22"/>
+                <circle class="cls-5" cx="794.33" cy="222.39" r="8.43"/>
+                <circle class="cls-5" cx="795.82" cy="207.41" r="4.22"/>
+              </g>
+            </g>
+            <g id="sys_dabaran">
+              <circle class="cls-5" cx="897.11" cy="1022.47" r="8.43"/>
+              <text class="cls-2" transform="translate(866.58 1051.35)"><tspan x="0" y="0">ДАБАРАН</tspan></text>
+            </g>
+            <g id="sys_kua">
+              <circle class="cls-5" cx="946.74" cy="406.42" r="8.43"/>
+              <text class="cls-2" transform="translate(930.46 387.57)"><tspan x="0" y="0">КУА</tspan></text>
+            </g>
+          </g>
+        </svg>
+
+        <!-- тултип поверх карты -->
+        <div id="atlas-tooltip">
+            <div id="atlas-tooltip-title"></div>
+            <div id="atlas-tooltip-quadrant"></div>
+            <div id="atlas-tooltip-desc"></div>
+            <div id="atlas-tooltip-locs"></div>
+        </div>
+    </div>
+
+    <div id="atlas-filter-bar">
+        <button class="btn-outline primary" data-filter="important">КЛЮЧЕВЫЕ СИСТЕМЫ</button>
+        <button class="btn-outline" data-filter="quadrant" data-q="dabaran">ДАБАРАНСКОЕ КОЛЬЦО</button>
+        <button class="btn-outline" data-filter="quadrant" data-q="algol">АЛГОЛЬСКИЙ МАРШРУТ</button>
+        <button class="btn-outline" data-filter="quadrant" data-q="miran">МАЙРАНСКАЯ ЦЕПЬ</button>
+        <button class="btn-outline" data-filter="quadrant" data-q="sadaal">САДААЛЬСКАЯ ТРОПА</button>
+        <button class="btn-outline" data-filter="quadrant" data-q="pillar">ОПОРНЫЙ КВАДРАНТ</button>
+        <button class="btn-outline" id="btn-show-all">ПОКАЗАТЬ ВСЕ</button>
+    </div>
+
+    <div id="atlas-list-container">
+        <div class="list-header">
+            <div class="list-header-left">
+                <button id="atlas-back" class="btn-outline primary">← НАЗАД К КАРТЕ</button>
+            </div>
+            <div class="list-header-right">
+                <input type="text" id="atlas-search" class="search-bar" placeholder="Поиск по системам и локациям...">
+            </div>
+        </div>
+        <div id="atlas-list"></div>
+    </div>
+</div>
+<script src="data.js"></script>
+<script>
+(function() {
+    if (typeof archiveSystems === 'undefined') {
+        console.error('archiveSystems не найден в data.js');
+        return;
+    }
+
+    // важные системы для отдельной кнопки
+    const IMPORTANT_SYSTEM_IDS = ['sys_kua', 'sys_algol', 'sys_dabaran', 'sys_sadaal', 'sys_mira', 'sys_zalos'];
+
+    // индекс систем по id и маппинг квадрантов -> slug
+    const systemIndex = {};
+    const systemQuadrantSlug = {};
+    archiveSystems.forEach(sys => {
+        systemIndex[sys.id] = sys;
+        systemQuadrantSlug[sys.id] = quadrantToSlug(sys.quadrant);
+    });
+
+    const mapWrapper    = document.getElementById('atlas-map-wrapper');
+    const filterBar     = document.getElementById('atlas-filter-bar');
+    const listContainer = document.getElementById('atlas-list-container');
+    const atlasListEl   = document.getElementById('atlas-list');
+    const backBtn       = document.getElementById('atlas-back');
+    const searchInput   = document.getElementById('atlas-search');
+
+    const tooltip       = document.getElementById('atlas-tooltip');
+    const ttTitle       = document.getElementById('atlas-tooltip-title');
+    const ttQuadrant    = document.getElementById('atlas-tooltip-quadrant');
+    const ttDesc        = document.getElementById('atlas-tooltip-desc');
+    const ttLocs        = document.getElementById('atlas-tooltip-locs');
+
+    // === инициализация карты (svg) ===
+    const svg = document.getElementById('atlas-map');
+    let systemNodes = [];
+    let routeLayers = [];
+    const routeQuadrantSlug = {};
+
+    if (svg) {
+        systemNodes = svg.querySelectorAll('#SYSTEMS > g[id^="sys_"]');
+        routeLayers = svg.querySelectorAll('#ROUTES > g[id^="routes_"]');
+
+        systemNodes.forEach(g => {
+    g.classList.add('system-node');
+
+    g.addEventListener('mouseenter', evt => {
+        g.classList.add('hover');
+        showTooltip(g.id, evt);
+    });
+
+    g.addEventListener('mouseleave', () => {
+        g.classList.remove('hover');
+        hideTooltip();
+    });
+
+    g.addEventListener('click', () => {
+        const sys = systemIndex[g.id];
+        if (!sys) return;
+
+        // 1) если нет локаций — клик игнорируем
+        if (!Array.isArray(sys.locations) || sys.locations.length === 0) return;
+
+        // 2) передаём флаг openImmediately, чтобы раскрыть систему
+        switchToList();
+        renderSystemList('single', { systemId: sys.id, openImmediately: true });
+    });
+});
+
+
+        routeLayers.forEach(g => {
+            g.classList.add('route-layer');
+            const id = g.id || '';
+            if (id.indexOf('routes_') === 0) {
+                const tail = id.substring('routes_'.length); // dabaran, algol...
+                if (tail) routeQuadrantSlug[id] = tail;
+            }
+        });
+    } else {
+        console.warn('SVG с id="atlas-map" не найден. Карта будет без интерактива, но список систем работает.');
+    }
+
+    // === tooltip по наведению на систему ===
+  function showTooltip(sysId, evt) {
+    const sys = systemIndex[sysId];
+    if (!sys) return;
+
+    ttTitle.textContent    = sys.name || '';
+    ttQuadrant.textContent = sys.quadrant || '';
+    ttDesc.textContent     = sys.short_desc || '';
+
+    if (Array.isArray(sys.locations) && sys.locations.length) {
+        const names = sys.locations.slice(0, 4).map(l => l.name);
+        const more  = sys.locations.length > 4 ? `, +${sys.locations.length - 4} ещё` : '';
+        ttLocs.textContent = 'Интересное: ' + names.join(', ') + more;
+        ttLocs.style.display = 'block';
+    } else {
+        ttLocs.style.display = 'none';
+    }
+
+    // позиционируем тултип внутри wrapper'а карты
+    const wrapperRect = mapWrapper.getBoundingClientRect();
+
+    // временно показываем, чтобы узнать размер
+    tooltip.style.display = 'block';
+    tooltip.style.visibility = 'hidden';
+    const ttRect   = tooltip.getBoundingClientRect();
+    const ttWidth  = ttRect.width;
+    const ttHeight = ttRect.height;
+
+    const cursorX = evt.clientX;
+    const cursorY = evt.clientY;
+    const offsetX = 16;
+    const offsetY = 16;
+
+    // координаты внутри wrapper'а
+    let left = cursorX - wrapperRect.left + offsetX;
+    let top  = cursorY - wrapperRect.top  + offsetY;
+
+    const maxLeft = wrapperRect.width  - ttWidth  - 8;
+    const maxTop  = wrapperRect.height - ttHeight - 8;
+
+    if (left < 8)      left = 8;
+    if (top  < 8)      top  = 8;
+    if (left > maxLeft) left = maxLeft;
+    if (top  > maxTop)  top  = maxTop;
+
+    tooltip.style.left = left + 'px';
+    tooltip.style.top  = top  + 'px';
+    tooltip.style.visibility = 'visible';
+}
+
+
+    function hideTooltip() {
+        if (tooltip) tooltip.style.display = 'none';
+    }
+
+    function quadrantToSlug(q) {
+        if (!q) return 'other';
+        const s = q.toLowerCase();
+        if (s.indexOf('дабаран') !== -1) return 'dabaran';
+        if (s.indexOf('алголь')  !== -1) return 'algol';
+        if (s.indexOf('майран')  !== -1) return 'miran';
+        if (s.indexOf('садаал')  !== -1) return 'sadaal';
+        if (s.indexOf('опорн')   !== -1) return 'pillar';
+        return 'other';
+    }
+
+    // === подсветка карты кнопками ===
+
+    filterBar.addEventListener('mouseleave', clearMapHighlight);
+
+    filterBar.querySelectorAll('button[data-filter]').forEach(btn => {
+        btn.addEventListener('mouseenter', () => {
+            if (!svg) return; // без карты — без подсветки
+            const type = btn.getAttribute('data-filter');
+            if (type === 'important') {
+                highlightImportantOnMap();
+            } else if (type === 'quadrant') {
+                const q = btn.getAttribute('data-q');
+                highlightQuadrantOnMap(q);
+            }
+        });
+
+        btn.addEventListener('click', () => {
+            const type = btn.getAttribute('data-filter');
+            if (type === 'important') {
+                switchToList();
+                renderSystemList('important');
+            } else if (type === 'quadrant') {
+                const q = btn.getAttribute('data-q');
+                switchToList();
+                renderSystemList('quadrant', { quadrantSlug: q });
+            }
+        });
+    });
+
+    document.getElementById('btn-show-all').addEventListener('mouseenter', () => {
+        clearMapHighlight();
+    });
+    document.getElementById('btn-show-all').addEventListener('click', () => {
+        switchToList();
+        renderSystemList('all');
+    });
+
+    function clearMapHighlight() {
+        if (!svg) return;
+        systemNodes.forEach(n => n.classList.remove('faded'));
+        routeLayers.forEach(r => {
+            r.classList.remove('faded');
+            r.classList.remove('highlight');
+        });
+    }
+
+    function highlightImportantOnMap() {
+        clearMapHighlight();
+        systemNodes.forEach(n => {
+            if (IMPORTANT_SYSTEM_IDS.indexOf(n.id) === -1) n.classList.add('faded');
+        });
+        routeLayers.forEach(r => r.classList.add('highlight'));
+    }
+
+    function highlightQuadrantOnMap(qSlug) {
+        clearMapHighlight();
+        systemNodes.forEach(n => {
+            const slug = systemQuadrantSlug[n.id] || 'other';
+            if (slug !== qSlug) n.classList.add('faded');
+        });
+        routeLayers.forEach(r => {
+            const rq = routeQuadrantSlug[r.id] || '';
+            if (rq === qSlug) r.classList.add('highlight');
+            else r.classList.add('faded');
+        });
+    }
+
+    // === переключение: карта <-> список ===
+
+    backBtn.addEventListener('click', switchToMap);
+
+    function switchToList() {
+        hideTooltip();
+        if (mapWrapper) mapWrapper.style.display = 'none';
+        filterBar.style.display = 'flex';
+        listContainer.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchToMap() {
+        hideTooltip();
+        listContainer.style.display = 'none';
+        if (mapWrapper) mapWrapper.style.display = 'block';
+        clearMapHighlight();
+        atlasListEl.innerHTML = '';
+        searchInput.value = '';
+    }
+    // === вспомогательные для текста/сортировки ===
+
+    function formatText(text) {
+        if (!text) return '';
+        return text.split('\n\n').map(p => '<p>' + p + '</p>').join('');
+    }
+
+    // порядок типов: Планета → Станция → Локация → Событие → остальное
+    function locationTypeOrder(type) {
+        const order = ['Планета', 'Станция', 'Город', 'Локация', 'Событие'];
+        if (!type) return order.length;
+        for (let i = 0; i < order.length; i++) {
+            if (type.indexOf(order[i]) !== -1) return i;
+        }
+        return order.length;
+    }
+
+    // === рендер списка систем / гармошки ===
+
+    function renderSystemList(mode, options) {
+        options = options || {};
+        let systems = [];
+
+        if (mode === 'single') {
+            const s = systemIndex[options.systemId];
+            if (s) systems = [s];
+
+        } else if (mode === 'important') {
+            systems = IMPORTANT_SYSTEM_IDS.map(id => systemIndex[id]).filter(Boolean);
+
+        } else if (mode === 'quadrant') {
+            const q = options.quadrantSlug;
+            systems = archiveSystems.filter(s => quadrantToSlug(s.quadrant) === q);
+            systems.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+	
+	} else if (mode === 'search') {
+    const q = (options.query || '').toLowerCase();
+
+    systems = archiveSystems
+        // показываем только системы с локациями
+        .filter(sys => Array.isArray(sys.locations) && sys.locations.length > 0)
+        // ищем по имени системы, квадранту, короткому описанию и локациям
+        .filter(sys => {
+            let text = (sys.name || '') + ' ' +
+                       (sys.quadrant || '') + ' ' +
+                       (sys.short_desc || '');
+            if (Array.isArray(sys.locations)) {
+                sys.locations.forEach(loc => {
+                    text += ' ' + (loc.name || '') +
+                            ' ' + (loc.type || '') +
+                            ' ' + (loc.description || '');
+                });
+            }
+            return text.toLowerCase().includes(q);
+        });
+
+    systems.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+
+        } else if (mode === 'all') {
+            const byQ = {};
+            archiveSystems.forEach(sys => {
+                const slug = quadrantToSlug(sys.quadrant);
+                (byQ[slug] = byQ[slug] || []).push(sys);
+            });
+
+            const order = ['dabaran', 'algol', 'miran', 'sadaal', 'pillar', 'other'];
+            const qName = {
+                dabaran: 'ДАБАРАНСКОЕ КОЛЬЦО',
+                algol:   'АЛГОЛЬСКИЙ МАРШРУТ',
+                miran:   'МАЙРАНСКАЯ ЦЕПЬ',
+                sadaal:  'САДААЛЬСКАЯ ТРОПА',
+                pillar:  'ОПОРНЫЙ КВАДРАНТ',
+                other:   'ПРОЧЕЕ'
+            };
+
+            let html = '';
+            order.forEach(slug => {
+                const arr = byQ[slug];
+                if (!arr || !arr.length) return;
+                arr.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+                html += `<div style="margin:18px 0 8px 0; font-size:11px; color:var(--secondary); text-transform:uppercase; letter-spacing:2px;">${qName[slug] || slug}</div>`;
+                arr.forEach(sys => {
+                    html += renderSystemBlock(sys);
+                });
+            });
+
+            atlasListEl.innerHTML = html;
+            attachSystemAccordionHandlers();
+            return;
+        }
+
+        let html = '';
+systems.forEach(sys => {
+    html += renderSystemBlock(sys);
+});
+atlasListEl.innerHTML = html;
+attachSystemAccordionHandlers();
+
+// если пришли по клику с карты и это одиночная система — сразу раскрываем её
+if (mode === 'single' && options.systemId && options.openImmediately) {
+    const body = document.getElementById('body-' + options.systemId);
+    if (body) body.classList.add('open');
+}
+
+    }
+
+    function renderSystemBlock(sys) {
+        const sysId = sys.id;
+        const quad = sys.quadrant || '';
+        const short = sys.short_desc || '';
+        const locs = Array.isArray(sys.locations) ? sys.locations.slice() : [];
+
+        locs.sort((a, b) => {
+            const ta = locationTypeOrder(a.type);
+            const tb = locationTypeOrder(b.type);
+            if (ta !== tb) return ta - tb;
+            return (a.name || '').localeCompare(b.name || '', 'ru');
+        });
+
+        let locsHtml = '';
+        locs.forEach(loc => {
+            const lid  = sys.id + '_' + (loc.loc_id || loc.event_id || loc.id || 'loc');
+            const type = loc.type || '';
+            locsHtml += `
+            <div class="loc-card">
+                <div class="loc-header-toggle" data-target="${lid}">
+                    <div class="loc-name">${loc.name}</div>
+                    <div class="loc-type">${type}</div>
+                </div>
+                <div class="loc-body" id="body-${lid}">
+                    <div class="loc-text">${formatText(loc.description || '')}</div>
+                </div>
+            </div>`;
+        });
+
+        return `
+        <div class="atlas-system" data-system-id="${sysId}">
+            <div class="atlas-header" data-sys="${sysId}">
+                <div class="atlas-title">${sys.name}</div>
+                <div class="atlas-sub">${quad}</div>
+            </div>
+            <div class="atlas-body" id="body-${sysId}">
+                <div class="atlas-desc">${short}</div>
+                ${locsHtml}
+            </div>
+        </div>`;
+    }
+
+    function attachSystemAccordionHandlers() {
+        atlasListEl.querySelectorAll('.atlas-header').forEach(h => {
+            h.addEventListener('click', () => {
+                const sysId = h.getAttribute('data-sys');
+                const body  = document.getElementById('body-' + sysId);
+                if (!body) return;
+
+                atlasListEl.querySelectorAll('.atlas-body.open').forEach(b => {
+                    if (b !== body) b.classList.remove('open');
+                });
+                body.classList.toggle('open');
+            });
+        });
+
+        atlasListEl.querySelectorAll('.loc-header-toggle').forEach(h => {
+            h.addEventListener('click', () => {
+                const lid  = h.getAttribute('data-target');
+                const body = document.getElementById('body-' + lid);
+                if (!body) return;
+                body.classList.toggle('open');
+                h.classList.toggle('open');
+            });
+        });
+    }
+
+    // === поиск по списку систем и локаций ===
+
+    searchInput.addEventListener('input', () => {
+    const q = searchInput.value.trim().toLowerCase();
+
+    if (!q) {
+        // пустой запрос — показываем все системы (но только с локациями)
+        renderSystemList('all');
+    } else {
+        // глобальный поиск по всем системам
+        renderSystemList('search', { query: q });
+    }
+});
+
+
+})();
+</script>
+</body>
+</html>
